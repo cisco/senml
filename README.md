@@ -3,14 +3,29 @@ Tool to convert SenML between formats and act as gateway server to other service
 
 # usage
 
-## convert JSON SenML to XML 
-senmlCat -json -i data.json > data.xml
+Use `-if` and `-of` to select the input and output formats. Both accept
+`json` (default), `jsonl`, `xml`, `cbor`, and `mpack`. Output also accepts
+`csv` and `linp`. With either option, senmlCat reads standard input when
+no file is given and prints the result unless you set `-print=false` or
+use `-post`. The older format switches still work.
 
-## convert JSON SenML to CBOR
-senmlCat.go -ijson -cbor data.json > data.cbor 
+## convert JSON SenML to XML
+
+```sh
+printf '%s' '[{"n":"temperature","v":21}]' | senmlCat -if json -of xml > file.xml
+```
+
+## convert XML SenML to CBOR
+
+```sh
+senmlCat -if xml -of cbor file.xml > file.cbor
+```
 
 ## convert to Excel spreadsheet CSV file
-senmlCat -expand -ijsons -csv -print data.json > foo.csv
+
+```sh
+senmlCat -if xml -resolve -of csv file.xml > foo.csv
+```
 
 Note that this moves times to excel times that are days since 1900
 
