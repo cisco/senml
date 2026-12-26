@@ -33,6 +33,24 @@ var doIXmlPtr = flag.Bool("ixml", false, "input XML formatted SenML ")
 var doICborPtr = flag.Bool("icbor", false, "input CBOR formatted SenML ")
 var doIMpackPtr = flag.Bool("impack", false, "input MessagePack formatted SenML ")
 
+var inputFormat = flag.String("if", "", "input format: json, jsonl, xml, cbor, mpack")
+var outputFormat = flag.String("of", "", "output format: json, jsonl, xml, cbor, mpack, csv, linp")
+
+// Reuse the legacy switches so both syntaxes select the same codecs.
+func selectFormat(option, name string, formats map[string]*bool) error {
+	selected, ok := formats[name]
+	if !ok {
+		return fmt.Errorf("invalid -%s format %q", option, name)
+	}
+	for _, enabled := range formats {
+		if *enabled && enabled != selected {
+			return fmt.Errorf("cannot combine -%s %s with a different format", option, name)
+		}
+	}
+	*selected = true
+	return nil
+}
+
 func decodeTimed(msg []byte) (senml.SenML, error) {
 	var s senml.SenML
 	var err error
@@ -91,7 +109,7 @@ func processData(dataIn []byte) error {
 
 	s, err = decodeTimed(dataIn)
 	if err != nil {
-		fmt.Println("Decode of SenML failed")
+		fmt.Fprintln(os.Stderr, "Decode of SenML failed")
 		return err
 	}
 
@@ -125,7 +143,7 @@ func processData(dataIn []byte) error {
 	}
 	dataOut, err = senml.Encode(s, format, options)
 	if err != nil {
-		fmt.Println("Encode of SenML failed")
+		fmt.Fprintln(os.Stderr, "Encode of SenML failed")
 		return err
 	}
 
@@ -170,18 +188,43 @@ func main() {
 
 	flag.Parse()
 
-	//fmt.Print("Reading file ...")
-	// load the input
-	msg, err := ioutil.ReadFile(flag.Arg(0))
+	supplied := make(map[string]bool)
+	flag.Visit(func(f *flag.Flag) { supplied[f.Name] = true })
+	if supplied["if"] {
+		err = selectFormat("if", *inputFormat, map[string]*bool{
+			"json": doIJsonStreamPtr, "jsonl": doIJsonLinePtr, "xml": doIXmlPtr, "cbor": doICborPtr, "mpack": doIMpackPtr,
+		})
+	}
+	if err == nil && supplied["of"] {
+		err = selectFormat("of", *outputFormat, map[string]*bool{
+			"json": doJsonPtr, "jsonl": doJsonLinePtr, "xml": doXmlPtr, "cbor": doCborPtr, "mpack": doMpackPtr,
+			"csv": doCsvPtr, "linp": doLinpPtr,
+		})
+	}
 	if err != nil {
-		fmt.Println("error reading SenML file", err)
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+
+	useFormats := supplied["if"] || supplied["of"]
+	if useFormats && *postUrl == "" && !supplied["print"] {
+		*doPrintPtr = true
+	}
+
+	var msg []byte
+	if flag.NArg() == 0 && useFormats {
+		msg, err = ioutil.ReadAll(os.Stdin)
+	} else {
+		msg, err = ioutil.ReadFile(flag.Arg(0))
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error reading SenML file", err)
 		os.Exit(1)
 	}
-	//fmt.Println("Done")
 
 	err = processData(msg)
 	if err != nil {
-		fmt.Println("error processing SenML file", err)
+		fmt.Fprintln(os.Stderr, "error processing SenML file", err)
 		os.Exit(1)
 	}
 }
