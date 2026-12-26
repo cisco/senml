@@ -344,17 +344,11 @@ func Encode(s SenML, format Format, options OutputOptions) ([]byte, error) {
 		data = buf.Bytes()
 
 	case format == JSONLINE:
-		// ouput Line Protocol
 		var buf bytes.Buffer
+		encoder := json.NewEncoder(&buf)
 		for _, r := range s.Records {
-			if r.Value != nil {
-				data, err = json.Marshal(r)
-				if err != nil {
-					//fmt.Println("error encoding JSONLINE SenML", err)
-					return nil, err
-				}
-				buf.Write(data)
-				buf.WriteString("\n")
+			if err := encoder.Encode(r); err != nil {
+				return nil, err
 			}
 		}
 		data = buf.Bytes()
