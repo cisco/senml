@@ -257,6 +257,30 @@ func TestInputData(t *testing.T) {
 	}
 }
 
+func TestDecodeCBORIntegers(t *testing.T) {
+	// RFC 8428 section 6 permits CBOR integers for JSON numbers.
+	data := []byte{
+		0x82,                          // two records
+		0xa6, 0x20, 5, 0x22, 0x18, 60, // bver=5, bt=60
+		0, 0x61, 'a', 2, 0x21, 6, 0x20, 7, 10, // n=a, v=-2, t=-1, ut=10
+		0xa3, 0, 0x61, 'b', 2, 0, 5, 12, // n=b, v=0, s=12
+	}
+	pack, err := senml.Decode(data, senml.CBOR)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pack.Records) != 2 {
+		t.Fatalf("got %d records, want 2", len(pack.Records))
+	}
+	a, b := pack.Records[0], pack.Records[1]
+	if a.BaseVersion != 5 || a.BaseTime != 60 || a.Time != -1 || a.UpdateTime != 10 {
+		t.Errorf("unexpected version or timestamps: %+v", a)
+	}
+	if a.Value == nil || *a.Value != -2 || b.Value == nil || *b.Value != 0 || b.Sum == nil || *b.Sum != 12 {
+		t.Errorf("unexpected readings: %+v", pack.Records)
+	}
+}
+
 func TestInputString(t *testing.T) {
 	data := []byte("  [ { \"n\":\"a\", \"vs\": \"Hi\" } ] ")
 	_, err := senml.Decode(data, senml.JSON)

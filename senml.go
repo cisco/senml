@@ -81,17 +81,33 @@ func (r record) str(f int) string {
 }
 
 func (r record) int(f int) int {
-	if v, ok := r[f].(int); ok {
+	switch v := r[f].(type) {
+	case int:
 		return v
+	case uint64:
+		if int(v) >= 0 && uint64(int(v)) == v {
+			return int(v)
+		}
 	}
 	return 0
 }
 
-func (r record) float(f int) float64 {
-	if v, ok := r[f].(float64); ok {
-		return v
+// The CBOR decoder uses uint64 and int64 for integers in interface values.
+func (r record) number(f int) (float64, bool) {
+	switch v := r[f].(type) {
+	case float64:
+		return v, true
+	case uint64:
+		return float64(v), true
+	case int64:
+		return float64(v), true
 	}
-	return 0
+	return 0, false
+}
+
+func (r record) float(f int) float64 {
+	v, _ := r.number(f)
+	return v
 }
 
 func (rec SenMLRecord) toRecord() record {
@@ -137,13 +153,13 @@ func (records *SenML) fromRecords(recs []record) {
 			UpdateTime:  r.float(7),
 			DataValue:   r.str(8),
 		}
-		if v, ok := r[2].(float64); ok {
+		if v, ok := r.number(2); ok {
 			rec.Value = &v
 		}
 		if v, ok := r[4].(bool); ok {
 			rec.BoolValue = &v
 		}
-		if v, ok := r[5].(float64); ok {
+		if v, ok := r.number(5); ok {
 			rec.Sum = &v
 		}
 		records.Records = append(records.Records, rec)
