@@ -122,6 +122,26 @@ func TestDecode(t *testing.T) {
 	}
 }
 
+func TestJSONLineRecordTypes(t *testing.T) {
+	const lines = `{"n":"ready","vb":false}
+{"n":"mode","vs":"standby"}
+{"n":"data","vd":"AQID"}
+{"n":"energy","s":0}
+{"n":"temp","v":7}
+`
+	pack, err := senml.Decode([]byte(lines), senml.JSONLINE)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := senml.Encode(pack, senml.JSONLINE, senml.OutputOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != lines {
+		t.Errorf("JSON lines round trip got %q, want %q", got, lines)
+	}
+}
+
 func TestNormalize(t *testing.T) {
 	value := 22.1
 	sum := 0.0
