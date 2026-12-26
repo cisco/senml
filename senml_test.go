@@ -264,3 +264,29 @@ func TestInputString(t *testing.T) {
 		t.Fail()
 	}
 }
+
+func TestNormalizeSumOnly(t *testing.T) {
+	input, err := senml.Decode([]byte(`[
+		{"bn":"meter/","bt":1700000000,"bu":"J","n":"start","s":0},
+		{"n":"end","t":5,"s":42},
+		{"n":"reading","v":7}
+	]`), senml.JSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := senml.Normalize(input).Records
+	if len(got) != 3 {
+		t.Fatalf("got %d normalized records, want 3", len(got))
+	}
+	if got[0].Sum == nil || *got[0].Sum != 0 || got[0].Value != nil {
+		t.Errorf("expected explicit zero sum without a value, got %+v", got[0])
+	}
+	if got[1].Sum == nil || *got[1].Sum != 42 || got[1].Name != "meter/end" ||
+		got[1].Time != 1700000005 || got[1].Unit != "J" {
+		t.Errorf("expected sum with inherited base fields, got %+v", got[1])
+	}
+	if got[2].Value == nil || *got[2].Value != 7 || got[2].Sum != nil {
+		t.Errorf("unexpected ordinary reading: %+v", got[2])
+	}
+}

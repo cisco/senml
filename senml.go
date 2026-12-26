@@ -363,6 +363,10 @@ func Encode(s SenML, format Format, options OutputOptions) ([]byte, error) {
 	return data, nil
 }
 
+func (r SenMLRecord) hasValueOrSum() bool {
+	return r.Value != nil || r.Sum != nil || r.StringValue != "" || r.DataValue != "" || r.BoolValue != nil
+}
+
 // Removes all the base items and expands records to have items that include
 // what previosly in base iterms. Convets relative times to absoltue times.
 func Normalize(senml SenML) SenML {
@@ -374,7 +378,7 @@ func Normalize(senml SenML) SenML {
 
 	var totalRecords int = 0
 	for _, r := range senml.Records {
-		if (r.Value != nil) || (len(r.StringValue) > 0) || (len(r.DataValue) > 0) || (r.BoolValue != nil) {
+		if r.hasValueOrSum() {
 			totalRecords += 1
 		}
 	}
@@ -414,7 +418,7 @@ func Normalize(senml SenML) SenML {
 			r.Time = float64(t) + r.Time
 		}
 
-		if (r.Value != nil) || (len(r.StringValue) > 0) || (len(r.DataValue) > 0) || (r.BoolValue != nil) {
+		if r.hasValueOrSum() {
 			ret.Records[numRecords] = r
 			numRecords += 1
 		}
